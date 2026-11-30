@@ -1,7 +1,6 @@
 #include <Arduino.h>
 
 // Libraries
-#include <SPI.h>
 #include <MFRC522.h>
 #include <Wire.h>
 #include <Adafruit_Sensor.h>
@@ -15,8 +14,8 @@
 
 
 //Pin numbers
-    #define OLED_DC   16
-    #define OLED_CS   17
+    #define OLED_DC   14
+    #define OLED_CS   21
     #define OLED_RST 21
     #define FAN_PIN 33
     #define POT_PIN 34
@@ -37,12 +36,10 @@
     #define SCREEN_WIDTH 128
     #define SCREEN_HEIGHT 64
     Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RST); // Object for the OLED, using hardware SPI 
-  // POTENTIOMETER
-    int potValue;
-    int potPin = 34; 
   // FAN
     const int FAN_SPEED = 5000; // this is the PWM frequency for the fan
     const int PWM_RES = 8; 
+    int DUTY_CYCLE = 0; // 
     float TEMP_THRESHOLD = 25.0; // Potentiometer threshold for fan control
     const unsigned long FAN_UPDATE_INTERVAL = 2000; 
     unsigned long LAST_FAN_UPDATE_TIME = 0;
@@ -52,14 +49,15 @@
     const char* password = "12345";
     WebServer server(80); 
 
-
+ // Room Status (to delete once we merge??)
+ bool roomBusy = false;
 
 // Functions
-  // Function for BMP temperature taking and sampling
+  // Function for BMP temperature taking and sampling (Lab )
   void readTemperature(){
     temperature = bmp.readTemperature();
-    samples[sampleIndex] = temperature;
-    sampleIndex = (sampleIndex + 1) % TEMPERATURE_SAMPLES;
+    samples[sampleIndex] = temperature; // store new sample in the array
+    sampleIndex = (sampleIndex + 1) % TEMPERATURE_SAMPLES; // 
     if (sampleCount < TEMPERATURE_SAMPLES) {
         sampleCount++;
     }
@@ -68,7 +66,7 @@
     for (int i = 0; i < sampleCount; i++) {
         sum = sum + samples[i];
     }
-    averageTemperature = sum / sampleCount;
+     averageTemperature = sum / sampleCount;
 
     Serial.print("Temperature: ");
     Serial.print(temperature);
@@ -77,4 +75,39 @@
     Serial.println(" °C");
   }
 
+// Potentiometer & PWM
+void adjustFanSpeed(){
+  int potValue = analogRead(POT_PIN);
+  TEMP_THRESHOLD = 15 + potValue *20 / 4095.0; // Convert our potentiometer values to the temperature range
 
+  if (roomBusy == true && averageTemperature > TEMP_THRESHOLD) {
+    DUTY_CYCLE = (averageTemperature - TEMP_THRESHOLD) * 50; // The range is from 0-255, so we multiply by 50 to scale the temperature difference to the duty cycle range
+    DUTY_CYCLE = constrain(DUTY_CYCLE, 0, 255); // Ensure the duty cycle is within the correct range (Claude AI helped me figure this out, see AI Use Log)
+  }
+  else{ 
+    DUTY_CYCLE = 0; 
+  }
+  ledcWrite(FAN_PIN, DUTY_CYCLE);
+}
+  
+
+void updateOLED (){
+  display.clearDisplay();
+  display.setCursor(0, 0);
+  display.setTextSize(1);
+  display.setTextColor(SSD1306_WHITE);
+
+  if (roomBusy) {
+    display.println("Room Status: Busy");
+  } else {
+    display.println("Room Status: Free");
+  }
+
+  display.print("Temperature: ");
+  display.print(averageTemperature);
+  display.println(" C");
+
+  display.print("Fan Speed: ");
+  display.print(DUTY_CYCLE * 100 / 255); 
+  display.println("%");
+}
