@@ -45,7 +45,7 @@
  // OLED
     #define SCREEN_WIDTH 128
     #define SCREEN_HEIGHT 64
-    Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_RST, OLED_CS, OLED_DC); // Object for the OLED, using hardware SPI 
+    Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RST, OLED_CS); // Object for the OLED, using hardware SPI 
   // FAN
     const int FAN_SPEED = 5000; // this is the PWM frequency for the fan
     const int PWM_RES = 8; 
