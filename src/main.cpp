@@ -307,7 +307,6 @@ void onCardScanned(String uid) {
 
 void setup() {
   Serial.begin(115200);
-  Serial.println("Program Started");
 
   // Inputs and Outputs
   pinMode(BUTTON_HELP, INPUT_PULLUP);
@@ -323,12 +322,7 @@ void setup() {
 
   // RFID code
   SPI.begin();
-  rfid.PCD_Init();
-  delay(10);
-  rfid.PCD_DumpVersionToSerial();
-  Serial.println("Tap a card...");
-
-  // SD card
+  Serial.println("Program Started");
   Serial.println("Initializing SD Card...");
   if(SD.begin(SD_CS)) {
   Serial.println("SD Card Found");
@@ -339,6 +333,12 @@ void setup() {
   dataFile = SD.open("/Study_room_log.csv", FILE_WRITE);
   dataFile.println("Seconds,Event,Student ID");
   dataFile.close();
+
+  // RFID code
+  rfid.PCD_Init();
+  delay(10);
+  rfid.PCD_DumpVersionToSerial();
+  Serial.println("Tap a card...");
 }
 
 void loop()
