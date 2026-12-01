@@ -39,7 +39,7 @@
   // FAN
     const int FAN_SPEED = 5000; // this is the PWM frequency for the fan
     const int PWM_RES = 8; 
-    int DUTY_CYCLE = 0; // 
+    int DUTY_CYCLE = 0; 
     float TEMP_THRESHOLD = 25.0; // Potentiometer threshold for fan control
     const unsigned long FAN_UPDATE_INTERVAL = 2000; 
     unsigned long LAST_FAN_UPDATE_TIME = 0;
@@ -97,7 +97,7 @@ void updateOLED (){
   display.setTextSize(1);
   display.setTextColor(SSD1306_WHITE);
 
-  if (roomBusy) {
+  if (roomBusy == true) {
     display.println("Room Status: Busy");
   } else {
     display.println("Room Status: Free");
@@ -110,4 +110,68 @@ void updateOLED (){
   display.print("Fan Speed: ");
   display.print(DUTY_CYCLE * 100 / 255); 
   display.println("%");
+
+  // if (statusByte & helpmask) display,println("Help Requested");
+  display.display(); 
+}
+
+void JsonData(){  // Function to send JSON data to the web server, parts from Lab 7 and Lab 8, as well as an external source for more compact code
+  JsonDocument doc;
+  if (roomBusy == true) {
+    doc["Room Status"] = "Busy";
+  } else {
+    doc["Room Status"] = "Free";
+  }
+  doc["Temperature"] = averageTemperature;
+  doc["Fan Speed"] = DUTY_CYCLE * 100 / 255; 
+  // doc[statusbyte] once it's time to merge
+  String json;
+  serializeJson(doc, json);
+  server.send(200, "application/json", json);
+
+}
+
+
+void setup(){
+  Serial.begin(115200);
+
+
+  //BMP280 (Lab 6)
+  Wire.begin(SDA_PIN, SCL_PIN);
+  if (bmp.begin(0x76)){
+    Serial.println("BMP280 found at 0x76!");
+  }
+  else if (bmp.begin(0x77)){
+    Serial.println("BMP280 found at 0x77!");
+  }
+  else{
+    Serial.println("BMP280 not found!");
+  }
+
+
+  // OLED (from lab 8)
+  display.begin(SSD1306_SWITCHCAPVCC);
+  Serial.println("OLED started");
+
+  display.clearDisplay();
+  display.setTextSize(1);
+  display.setTextColor(SSD1306_WHITE);
+  display.setCursor(0, 0);
+  display.display();
+
+  // ADC and PWM for fan control (Lab 12)
+  analogReadResolution(12); // Set ADC resolution to 12 bits
+  analogSetAttenuation(ADC_11db); // Set ADC attenuation to 11 dB for full range
+  ledcAttach(FAN_PIN, FAN_SPEED, PWM_RES); // Set up PWM on the fan pin 
+
+  // WIFI (Lab 7)
+  WiFi.softAP("Study Room", "12345678");
+  Serial.println("IP Address: ");
+  Serial.println(WiFi.softAPIP());
+  server.on("/data", JsonData);
+  server.begin();
+  Serial.println("Server started");
+
+  readTemperature(); 
+
 }
