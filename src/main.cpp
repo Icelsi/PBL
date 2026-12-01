@@ -12,6 +12,7 @@
 #include <ArduinoJson.h>
 #include <WiFi.h>
 #include <WebServer.h>
+#include <SD.h>
 
 
 //Pin numbers
@@ -22,7 +23,15 @@
     #define POT_PIN 34
     #define SDA_PIN 16
     #define SCL_PIN 17
+    #define BUTTON_PIN 32
+    #define RED_LED_PIN 26
+    #define GREEN_LED_PIN 25
+    #define BUZZER_PIN 27
 // Global variables
+  // Status Byte and Masks
+
+
+ 
   // BMP
     Adafruit_BMP280 bmp; // I2C so 
     float temperature;
@@ -47,7 +56,7 @@
 
   // WIFI
     const char* ssid = "Study Room Data";
-    const char* password = "12345";
+    const char* password = "12345678";
     WebServer server(80); 
 
  // Room Status (to delete once we merge??)
@@ -166,7 +175,7 @@ void setup(){
   ledcAttach(FAN_PIN, FAN_SPEED, PWM_RES); // Set up PWM on the fan pin 
 
   // WIFI (Lab 7)
-  WiFi.softAP("Study Room", "12345678");
+  WiFi.softAP(ssid, password);
   Serial.println("IP Address: ");
   Serial.println(WiFi.softAPIP());
   server.on("/data", JsonData);
