@@ -1,10 +1,15 @@
 // Libraries
 #include <Arduino.h>
+#include <Wire.h>
+#include <Adafruit_Sensor.h>
+#include <Adafruit_BMP280.h>
 #include <SPI.h>
 #include <MFRC522.h>
 #include <SD.h>
-
+#define SDA_PIN 16
+#define SCL_PIN 17
 // Global variables
+
 #define BUTTON_HELP 33
 #define GREEN_LED 25
 #define RED_LED 26
@@ -40,6 +45,16 @@ bool occupyTimerActive = false;
 bool warningSent = false;
 const unsigned long WARNING_TIME = 15000;      // 15s warning for testing
 const unsigned long AUTO_SIGNOUT_TIME = 30000; // 30s limit for testing
+// BMP280
+Adafruit_BMP280 bmp; // I2C
+float temperature;
+const int TEMPERATURE_SAMPLES = 10; 
+float samples[TEMPERATURE_SAMPLES]; 
+int sampleIndex = 0;
+int sampleCount = 0;
+float averageTemperature = 0.0;
+unsigned long lastsensorreading = 0;
+const unsigned long sensorreadinginterval = 2000; // 2 second
 // Non-blocking timer for LEDs and buzzer
 unsigned long indicatorStart = 0;
 unsigned long indicatorTime = 0;
@@ -81,7 +96,7 @@ void writeToSD(String eventName, String uid) {  // Function to write to SD card
   dataFile.close();             // The uid must be passed, so it can be printed
 }
 
-bool isRoomBusy() { // Check if the room is busy, returns true/false
+bool isRoomBusy() {      // Check if the room is busy
   uint8_t occupiedBit = statusByte & BIT_OCCUPIED; // Apply the mask
   // With the mask applied (only looking at Bit 0), we expect 0 is free
   if (occupiedBit > 0) { // If bigger than 0, then the room is busy
@@ -92,8 +107,18 @@ bool isRoomBusy() { // Check if the room is busy, returns true/false
   }
 }
 
+bool isRoomTooHot() {    // Check if the room is too hot
+  if (temperature >= 30.00) { // If the avg. temperature ...
+    return true;         // ... is equal or bigger than 30 and Bit 1 is ...
+  }                      // ... bigger than 0, then the room is too hot
+  else {
+    return false;        // Else (equals to 0), the room is NOT too hot
+  }
+}
+
 bool isHelpRequested() { // Check if help has already been requested
-  uint8_t helpBit = statusByte & BIT_HELP; // Look only at Bit 2
+  uint8_t helpBit = statusByte & BIT_HELP; // Apply the mask
+  // With the mask applied (only looking at Bit 2), we expect 0 is free
   if (helpBit > 0) { // If bigger than 0, help is active (1)
     return true;
   }
@@ -305,6 +330,36 @@ void onCardScanned(String uid) {
   }
 }
 
+void readTemperature() {
+  temperature = bmp.readTemperature();
+  samples[sampleIndex] = temperature; // store new sample in the array
+  sampleIndex = (sampleIndex + 1) % TEMPERATURE_SAMPLES; // 
+  if (sampleCount < TEMPERATURE_SAMPLES) {
+    sampleCount++;
+  }
+  float sum = 0;
+  for (int i = 0; i < sampleCount; i++) {
+    sum = sum + samples[i];
+  }
+  averageTemperature = sum / sampleCount;
+  Serial.print("Temperature: ");
+  Serial.print(temperature);
+  Serial.print(" °C, Average: ");
+  Serial.print(averageTemperature);
+  Serial.println(" °C");
+}
+
+void whenTooHot() {
+  if (isRoomTooHot() == true) {
+    statusByte |= BIT_TOO_HOT;  // Sets Bit 1 to 1, as room is now too hot
+    printStatusIfChanged();     // Print status byte, since it has changed
+  }
+  else {
+    statusByte &= ~BIT_TOO_HOT;  // Clears Bit 1 to 0, as room is now NOT too hot
+    printStatusIfChanged();      // Print status byte, since it has changed
+  }
+}
+
 void setup() {
   Serial.begin(115200);
 
@@ -339,6 +394,17 @@ void setup() {
   delay(10);
   rfid.PCD_DumpVersionToSerial();
   Serial.println("Tap a card...");
+
+  Wire.begin(SDA_PIN, SCL_PIN);
+  if (bmp.begin(0x76)){
+    Serial.println("BMP280 found at 0x76!");
+  }
+  else if (bmp.begin(0x77)){
+    Serial.println("BMP280 found at 0x77!");
+  }
+  else{
+    Serial.println("BMP280 not found!");
+  }
 }
 
 void loop()
@@ -372,7 +438,16 @@ void loop()
     }
 
     if (elapsedOccupy >= AUTO_SIGNOUT_TIME) { // elapsedOccupy = millis - occupyStart
-      onAutoCheckOut();                       // elapsedOccupy = 15'000 - 10'000
-    }                                         // elapsedOccupy = 5'000
-  }                                           // elapsedOccupy >= AUTO_SIGNOUT_TIME
-}                                             // 5'000 >= 30'000 (No, so keep going)
+      onAutoCheckOut();                       // elapsedOccupy = 15000 - 10000 = 5000
+    }                                         // elapsedOccupy >= AUTO_SIGNOUT_TIME
+  }                                           // 5'000 >= 30'000 (No, so keep going)
+
+  // Read temperature every 2 seconds
+  if (millis() - lastsensorreading >= sensorreadinginterval) {
+    // If 2 seconds have passed since the last reading,...
+    // ...take a new reading and update last reading time
+    lastsensorreading = millis();
+    readTemperature(); // Read temperature and update average
+    whenTooHot();
+  }
+}
