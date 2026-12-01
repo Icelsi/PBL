@@ -175,3 +175,21 @@ void setup(){
   readTemperature(); 
 
 }
+
+
+void loop(){
+  server.handleClient(); 
+
+  //Read temperature every 2 seconds 
+  if (millis() - lastsensorreading >= sensorreadinginterval) { // If 2 seconds have passed since the last reading, take a new reading and update last reading time
+    lastsensorreading = millis();
+    readTemperature(); // Read temperature and update average
+  }
+
+  // Peripheral update for the fan, OLED and potentiometer. Kind of similar to the previous block of code
+  if (millis() - LAST_FAN_UPDATE_TIME >= FAN_UPDATE_INTERVAL) { // Same logic here, If 2 seconds have passed since the last update, update fan speed and OLED display
+    LAST_FAN_UPDATE_TIME = millis();
+    adjustFanSpeed(); 
+    updateOLED(); 
+  }
+}
