@@ -14,8 +14,8 @@
 
 
 //Pin numbers
-    #define OLED_DC   14
-    #define OLED_CS   13
+    #define OLED_DC  14
+    #define OLED_CS  13
     #define OLED_RST 21
     #define FAN_PIN 33
     #define POT_PIN 34
