@@ -17,7 +17,7 @@
     #define OLED_DC  14
     #define OLED_CS  13
     #define OLED_RST 21
-    #define FAN_PIN 33
+    #define FAN_PIN 32
     #define POT_PIN 34
     #define SDA_PIN 16
     #define SCL_PIN 17
@@ -47,6 +47,8 @@ volatile unsigned long lastInterruptHelp = 0;
 String authorizedUIDs[] = {"D0 25 AF 5F"};
 int numAuthorized = 1;
 String lastScannedUID = {};
+
+
 // SD card
 #define SD_CS 4
 unsigned long timeValue = 0;
@@ -103,10 +105,12 @@ String getUID() {
     float averageTemperature = 0.0;
     unsigned long lastsensorreading = 0;
     const unsigned long sensorreadinginterval = 2000; // 2 second
+
  // OLED
     #define SCREEN_WIDTH 128
     #define SCREEN_HEIGHT 64
     Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RST, OLED_CS); // Object for the OLED, using hardware SPI 
+
   // FAN
     const int FAN_SPEED = 5000; // this is the PWM frequency for the fan
     const int PWM_RES = 8; 
@@ -120,8 +124,6 @@ String getUID() {
     const char* password = "12345678";
     WebServer server(80); 
 
- // Room Status (to delete once we merge??)
- bool roomBusy = false;
 
 // Functions
   // Function for BMP temperature taking and sampling (Lab )
@@ -146,12 +148,23 @@ String getUID() {
     Serial.println(" °C");
   }
 
+bool isRoomBusy() {      // Check if the room is busy
+  uint8_t occupiedBit = statusByte & BIT_OCCUPIED; // Apply the mask
+  // With the mask applied (only looking at Bit 0), we expect 0 is free
+  if (occupiedBit > 0) { // If bigger than 0, then the room is busy
+    return true;
+  }
+  else {                 // Else (equals to 0), the room is free
+    return false;
+  }
+}
+
 // Potentiometer & PWM
 void adjustFanSpeed(){
   int potValue = analogRead(POT_PIN);
   TEMP_THRESHOLD = 15 + potValue *20 / 4095.0; // Convert our potentiometer values to the temperature range
 
-  if (roomBusy == true && averageTemperature > TEMP_THRESHOLD) {
+  if (isRoomBusy() == true && averageTemperature > TEMP_THRESHOLD) {
     DUTY_CYCLE = (averageTemperature - TEMP_THRESHOLD) * 50; // The range is from 0-255, so we multiply by 50 to scale the temperature difference to the duty cycle range
     DUTY_CYCLE = constrain(DUTY_CYCLE, 0, 255); // Ensure the duty cycle is within the correct range (Claude AI helped me figure this out, see AI Use Log)
   }
@@ -168,7 +181,7 @@ void updateOLED (){
   display.setTextSize(1);
   display.setTextColor(SSD1306_WHITE);
 
-  if (roomBusy == true) {
+  if (isRoomBusy() == true) {
     display.println("Room Status: Busy");
   } else {
     display.println("Room Status: Free");
@@ -196,16 +209,7 @@ void writeToSD(String eventName, String uid) {  // Function to write to SD card
   dataFile.close();             // The uid must be passed, so it can be printed
 }
 
-bool isRoomBusy() {      // Check if the room is busy
-  uint8_t occupiedBit = statusByte & BIT_OCCUPIED; // Apply the mask
-  // With the mask applied (only looking at Bit 0), we expect 0 is free
-  if (occupiedBit > 0) { // If bigger than 0, then the room is busy
-    return true;
-  }
-  else {                 // Else (equals to 0), the room is free
-    return false;
-  }
-}
+
 
 bool isRoomTooHot() {    // Check if the room is too hot
   if (temperature >= 30.00) { // If the avg. temperature ...
@@ -368,6 +372,67 @@ void onCheckOut(String uid) {  // Takes in the UID so we can print to SD
   writeToSD("Check-out", uid);
 }
 
+void onAutoCheckOut() {               // Automatic check-out (our Enhanced feature)
+  String timedOutUID = currentOccupantUID; // Store last user's UID in new variable
+  statusByte &= ~BIT_OCCUPIED;             // Clears Bit 0 to 0, as room is now free
+  printStatusIfChanged();                  // Print status byte, as it has changed
+  currentOccupantUID = ""; // Clear, as room is free (why we need the new variable)
+  stopOccupyTimer();                       // Stop the timer, as the room is free
+  Serial.println("AUTO CHECK-OUT: Time limit reached");
+  allIndicatorsOff();
+  digitalWrite(RED_LED, HIGH);
+  digitalWrite(BUZZER, HIGH);
+  startIndicatorTimer(1000);
+  writeToSD("Auto check-out", timedOutUID); // Why we needed to save the last UID
+}
+
+void onAccessDenied(String uid) {
+  Serial.println("ACCESS DENIED");
+  allIndicatorsOff();
+  digitalWrite(RED_LED, HIGH);
+  digitalWrite(BUZZER, HIGH);
+  startIndicatorTimer(1000);
+  writeToSD("Access denied", uid);
+}
+
+void onTimerExpired() {
+  allIndicatorsOff();
+  indicatorOn = false;
+  Serial.println("Ready");
+}
+
+void onCardScanned(String uid) {
+  if (uid == lastUID && millis() - lastScanTime < 2000)
+  {
+    Serial.println("Repeat ignored");
+    return;
+  }
+
+  lastUID = uid;
+  lastScanTime = millis();
+
+  Serial.print("Card UID: ");
+  Serial.println(uid);
+
+  if (isAuthorized(uid) == false) {
+    onAccessDenied(uid);
+    return;
+  }
+
+
+  if (isRoomBusy() == false) {
+    onCheckIn(uid);
+  }
+  else {
+    if (uid == currentOccupantUID) {
+      onCheckOut(uid);
+    }
+    else {
+      Serial.println("Room is already occupied by another student");
+      onAccessDenied(uid);
+    }
+  }
+}
 void JsonData(){  // Function to send JSON data to the web server, parts from Lab 7 and Lab 8, as well as an external source for more compact code
   JsonDocument doc;
   if (roomBusy == true) {
@@ -387,6 +452,44 @@ void JsonData(){  // Function to send JSON data to the web server, parts from La
 
 void setup(){
   Serial.begin(115200);
+
+  // Inputs and Outputs
+  pinMode(BUTTON_HELP, INPUT_PULLUP);
+  pinMode(GREEN_LED, OUTPUT);
+  pinMode(RED_LED, OUTPUT);
+  pinMode(BUZZER, OUTPUT);
+
+  // Interrupts
+  attachInterrupt(digitalPinToInterrupt(BUTTON_HELP), buttonHelp_ISR, FALLING);
+
+  // Callbacks (no brackets here)
+  buttonHelpCallback = onButtonHelpPressed; // button [33] toggles BUSY.
+
+  // Interrupts
+  attachInterrupt(digitalPinToInterrupt(BUTTON_HELP), buttonHelp_ISR, FALLING);
+
+  // Callbacks (no brackets here)
+  buttonHelpCallback = onButtonHelpPressed; // button [33] toggles BUSY.
+
+  //SD Card initialization 
+  SPI.begin();
+  Serial.println("Program Started");
+  Serial.println("Initializing SD Card...");
+  if(SD.begin(SD_CS)) {
+  Serial.println("SD Card Found");
+  }
+  else {
+  Serial.println("SD Card Not Found");
+  }
+  dataFile = SD.open("/Study_room_log.csv", FILE_WRITE);
+  dataFile.println("Seconds,Event,Student ID");
+  dataFile.close();
+
+  // RFID Initialization
+  rfid.PCD_Init();
+  delay(10);
+  rfid.PCD_DumpVersionToSerial();
+  Serial.println("Tap a card...");
 
 
   //BMP280 (Lab 6)
@@ -425,13 +528,47 @@ void setup(){
   server.begin();
   Serial.println("Server started");
 
-  readTemperature(); 
+  readTemperature(); // first temperature reading (not sure if necessary) 
 
 }
 
 
 void loop(){
   server.handleClient(); 
+
+  // Card detection
+  if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true) {
+    String uid = getUID();
+    onCardScanned(uid);
+    rfid.PICC_HaltA();
+    rfid.PCD_StopCrypto1();
+  }
+
+  // Timer
+  if (indicatorOn == true && millis() - indicatorStart >= indicatorTime) {
+    onTimerExpired();
+  }
+  
+  // Help & Interrupt
+  if (buttonHelpFlag == true) { // If the ISR raised the flag...
+    buttonHelpFlag = false;     // lower flag first, so the press is handled once
+    buttonHelpCallback();       // then call the handler
+  }
+
+  
+  // Occupancy warning and auto sign-out timer
+  if (isRoomBusy() == true && occupyTimerActive == true) {
+    unsigned long elapsedOccupy = millis() - occupyStart;
+
+    if (warningSent == false && elapsedOccupy >= WARNING_TIME) {
+      warningSent = true;
+      Serial.println("WARNING: 15 seconds elapsed, auto sign-out soon");
+    }
+
+    if (elapsedOccupy >= AUTO_SIGNOUT_TIME) { // elapsedOccupy = millis - occupyStart
+      onAutoCheckOut();                       // elapsedOccupy = 15000 - 10000 = 5000
+    }                                         // elapsedOccupy >= AUTO_SIGNOUT_TIME
+  }                                           // 5'000 >= 30'000 (No, so keep going)
 
   //Read temperature every 2 seconds 
   if (millis() - lastsensorreading >= sensorreadinginterval) { // If 2 seconds have passed since the last reading, take a new reading and update last reading time
