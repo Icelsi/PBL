@@ -22,9 +22,9 @@
     #define SDA_PIN 16
     #define SCL_PIN 17
     #define BUTTON_PIN 32
-    #define RED_LED_PIN 26
-    #define GREEN_LED_PIN 25
-    #define BUZZER_PIN 27
+    #define RED_LED 26
+    #define GREEN_LED 25
+    #define BUZZER 27
     #define BUTTON_HELP 33
 
 // Status byte and masks
