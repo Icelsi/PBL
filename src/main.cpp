@@ -21,7 +21,6 @@
     #define POT_PIN 34
     #define SDA_PIN 16
     #define SCL_PIN 17
-    #define BUTTON_PIN 32
     #define RED_LED 26
     #define GREEN_LED 25
     #define BUZZER 27
@@ -435,7 +434,7 @@ void onCardScanned(String uid) {
 }
 void JsonData(){  // Function to send JSON data to the web server, parts from Lab 7 and Lab 8, as well as an external source for more compact code
   JsonDocument doc;
-  if (roomBusy == true) {
+  if (isRoomBusy() == true) {
     doc["Room Status"] = "Busy";
   } else {
     doc["Room Status"] = "Free";
