@@ -432,6 +432,19 @@ void onCardScanned(String uid) {
     }
   }
 }
+
+void whenTooHot() {
+  if (isRoomTooHot() == true) {
+    statusByte |= BIT_TOO_HOT;  // Sets Bit 1 to 1, as room is now too hot
+    printStatusIfChanged();     // Print status byte, since it has changed
+  }
+  else {
+    statusByte &= ~BIT_TOO_HOT;  // Clears Bit 1 to 0, as room is now NOT too hot
+    printStatusIfChanged();      // Print status byte, since it has changed
+  }
+}
+
+
 void JsonData(){  // Function to send JSON data to the web server, parts from Lab 7 and Lab 8, as well as an external source for more compact code
   JsonDocument doc;
   if (isRoomBusy() == true) {
