@@ -586,6 +586,7 @@ void loop(){
   if (millis() - lastsensorreading >= sensorreadinginterval) { // If 2 seconds have passed since the last reading, take a new reading and update last reading time
     lastsensorreading = millis();
     readTemperature(); // Read temperature and update average
+    whenTooHot(); // Check if the room is too hot and update status byte 
   }
 
   // Peripheral update for the fan, OLED and potentiometer. Kind of similar to the previous block of code
