@@ -193,9 +193,12 @@ void updateOLED (){
   display.print("Fan Speed: ");
   display.print(DUTY_CYCLE * 100 / 255); 
   display.println("%");
+
+  if (isHelpRequested() == true) {
+  display.println("Help Requested");
+  }
   display.display(); 
 }
-  // if (statusByte & helpmask) display,println("Help Requested");
 
 void writeToSD(String eventName, String uid) {  // Function to write to SD card
   timeValue = millis() / 1000;                  // Function takes in 2 Strings
@@ -454,10 +457,17 @@ void JsonData(){  // Function to send JSON data to the web server, parts from La
   }
   doc["Temperature"] = averageTemperature;
   doc["Fan Speed"] = DUTY_CYCLE * 100 / 255; 
-  // doc[statusbyte] once it's time to merge
+  
+  String statusBits = ""; // convert status byte to strings of bits, using a for loop to go through each position. 
+  for (int bitPosition = 7; bitPosition >= 0; bitPosition--) {
+    statusBits = statusBits + String(bitRead(statusByte, bitPosition));
+  }
+  doc["Status Byte"] = statusBits; 
+
   String json;
   serializeJson(doc, json);
   server.send(200, "application/json", json);
+  
 
 }
 
