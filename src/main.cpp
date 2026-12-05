@@ -158,6 +158,24 @@ bool isRoomBusy() {      // Check if the room is busy
   }
 }
 
+
+bool isHelpRequested() { // Check if help has already been requested
+  uint8_t helpBit = statusByte & BIT_HELP; // Apply the mask
+  // With the mask applied (only looking at Bit 2), we expect 0 is free
+  if (helpBit > 0) { // If bigger than 0, help is active (1)
+    return true;
+  }
+  else {           // Else (equals to 0), help is not active
+    return false;
+  }
+}
+
+
+
+
+
+
+
 // Potentiometer & PWM
 void adjustFanSpeed(){
   int potValue = analogRead(POT_PIN);
@@ -214,7 +232,7 @@ void writeToSD(String eventName, String uid) {  // Function to write to SD card
 
 
 bool isRoomTooHot() {    // Check if the room is too hot
-  if (temperature >= 30.00) { // If the avg. temperature ...
+  if (temperature >= TEMP_THRESHOLD) { // If the avg. temperature ...
     return true;         // ... is equal or bigger than 30 and Bit 1 is ...
   }                      // ... bigger than 0, then the room is too hot
   else {
@@ -222,16 +240,6 @@ bool isRoomTooHot() {    // Check if the room is too hot
   }
 }
 
-bool isHelpRequested() { // Check if help has already been requested
-  uint8_t helpBit = statusByte & BIT_HELP; // Apply the mask
-  // With the mask applied (only looking at Bit 2), we expect 0 is free
-  if (helpBit > 0) { // If bigger than 0, help is active (1)
-    return true;
-  }
-  else {           // Else (equals to 0), help is not active
-    return false;
-  }
-}
 
 void printStatusIfChanged() {  // Print the byte in binary when it changes
   if (statusByte == lastStatusByte) { // If nothing has changed since...
