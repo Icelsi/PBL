@@ -331,6 +331,7 @@ void stopOccupyTimer() {     // Function to reset flags when room is free
 
 void onCheckIn(String uid) {  // Takes in the UID so we can print to SD
   statusByte |= BIT_OCCUPIED; // Sets Bit 0 to 1, as room is now occupied
+  statusByte &= ~BIT_HELP;              // Clears Bit 2 to 0, as student is done
   printStatusIfChanged();     // Print status byte, since it has changed
   currentOccupantUID = uid;   // Store UID (so the same card to check-out)
   startOccupyTimer();         // Start the timer, as the room is occupied
@@ -343,6 +344,7 @@ void onCheckIn(String uid) {  // Takes in the UID so we can print to SD
 
 void onCheckOut(String uid) {  // Takes in the UID so we can print to SD
   statusByte &= ~BIT_OCCUPIED; // Clears Bit 0 to 0, as room is now free
+  statusByte &= ~BIT_HELP;              // Clears Bit 2 to 0, as student is done
   printStatusIfChanged();      // Print status byte, as it has changed
   currentOccupantUID = "";     // Clear currentUID, as the room is free
   stopOccupyTimer();           // Stop the timer, as the room is free
