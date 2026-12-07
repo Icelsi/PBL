@@ -275,50 +275,28 @@ void allIndicatorsOff() {
 typedef void (*Callback)();
 Callback buttonHelpCallback; // what BUTTON_HELP [33] does
 
-// Event handlers
-void onButtonHelpPressed() {        // Called from loop(), never from the ISR
-  if (isHelpRequested() == false) { // If help has not yet been requested...
-    statusByte |= BIT_HELP;         // Set Bit 2 to 1 (call for help)
-    printStatusIfChanged();         // Print status byte, as it has changed
-
-    if (currentOccupantUID == "") {
-      allIndicatorsOff();
-      digitalWrite(RED_LED, HIGH);
-      startIndicatorTimer(2500);
-      Serial.print("Help requested from the Study Room door");
-      Serial.println();
-      writeToSD("Help requested", "from door keypad");
-    }
-    else {
-      allIndicatorsOff();
-      digitalWrite(RED_LED, HIGH);
-      startIndicatorTimer(2500);
-      Serial.print("Help requested from the current occupant");
-      Serial.println();
-      writeToSD("Help requested", currentOccupantUID);
-    }
+// Event handlers                    // Lab 10 as reference
+void onButtonHelpPressed() {         // Lab 10 as reference
+  if (isHelpRequested() == false) {  // If help has not yet been requested...
+    statusByte |= BIT_HELP;          // ...set Bit 2 to 1 (call for help)
+    printStatusIfChanged();          // Print status byte, as it has changed
+    allIndicatorsOff();              // Lab 9 as reference
+    digitalWrite(RED_LED, HIGH);     // Lab 9 as reference
+    startIndicatorTimer(2500);       // Lab 9 as reference
+    Serial.print("Help requested!");
+    Serial.println();
+    writeToSD("Help requested!", currentOccupantUID);
   }
 
-  else {                     // If help has already been requested...
-    statusByte &= ~BIT_HELP; // Clear Bit 2 to 0 (cancel call for help)
-    printStatusIfChanged();  // Print status byte, since it changed
-
-    if (currentOccupantUID == "") {
-      allIndicatorsOff();
-      digitalWrite(RED_LED, HIGH);
-      startIndicatorTimer(2500);
-      Serial.print("Help cancelled from the Study Room door");
-      Serial.println();
-      writeToSD("Help cancelled", "from door keypad");
-    }
-    else {
-      allIndicatorsOff();
-      digitalWrite(RED_LED, HIGH);
-      startIndicatorTimer(2500);
-      Serial.print("Help cancelled from the current occupant");
-      Serial.println();
-      writeToSD("Help cancelled", currentOccupantUID);
-    }
+  else {                             // If help has already been requested...
+    statusByte &= ~BIT_HELP;         // ...clear Bit 2 to 0 (cancel help)
+    printStatusIfChanged();          // Print status byte, since it changed
+    allIndicatorsOff();              // Lab 9 as reference
+    digitalWrite(RED_LED, HIGH);     // Lab 9 as reference
+    startIndicatorTimer(2500);       // Lab 9 as reference
+    Serial.print("Help cancelled!");
+    Serial.println();
+    writeToSD("Help cancelled!", currentOccupantUID);
   }
 }
 
