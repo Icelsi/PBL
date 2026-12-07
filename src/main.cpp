@@ -158,6 +158,18 @@ bool isRoomBusy() {      // Check if the room is busy
   }
 }
 
+
+bool isHelpRequested() { // Check if help has already been requested
+  uint8_t helpBit = statusByte & BIT_HELP; // Apply the mask
+  // With the mask applied (only looking at Bit 2), we expect 0 is free
+  if (helpBit > 0) { // If bigger than 0, help is active (1)
+    return true;
+  }
+  else {           // Else (equals to 0), help is not active
+    return false;
+  }
+}
+
 // Potentiometer & PWM
 void adjustFanSpeed(){
   int potValue = analogRead(POT_PIN);
