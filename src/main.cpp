@@ -12,19 +12,18 @@
 #include <WebServer.h>
 #include <SD.h>
 
-
 //Pin numbers
-    #define OLED_DC  14
-    #define OLED_CS  13
-    #define OLED_RST 21
-    #define FAN_PIN 32
-    #define POT_PIN 34
-    #define SDA_PIN 16
-    #define SCL_PIN 17
-    #define RED_LED 26
-    #define GREEN_LED 25
-    #define BUZZER 27
-    #define BUTTON_HELP 33
+#define OLED_DC  14
+#define OLED_CS  13
+#define OLED_RST 21
+#define FAN_PIN 32
+#define POT_PIN 34
+#define SDA_PIN 16
+#define SCL_PIN 17
+#define RED_LED 26
+#define GREEN_LED 25
+#define BUZZER 27
+#define BUTTON_HELP 33
 
 // Status byte and masks
 // Bit 0: Free (0) or Occupied (1)
