@@ -36,61 +36,59 @@ const uint8_t BIT_TOO_HOT  = (1 << 1); // (00000010)
 const uint8_t BIT_HELP     = (1 << 2); // (00000100)
 
 // Interrupt button
-volatile bool buttonHelpFlag = false;
-volatile unsigned long lastInterruptHelp = 0;
+volatile bool buttonHelpFlag = false;         // Lab 10 as reference
+volatile unsigned long lastInterruptHelp = 0; // Lab 10 as reference
 
 // RFID
-#define RFID_SS 5
-#define RFID_RST 22
-String authorizedUIDs[] = {"D0 25 AF 5F"};
-int numAuthorized = 1;
-String lastScannedUID = {};
+#define RFID_SS 5                          // [4] Taken as-in from Lab 9
+#define RFID_RST 22                        // [4] Taken as-in from Lab 9
+String authorizedUIDs[] = {"D0 25 AF 5F"}; // [4] Taken as-in from Lab 9
+int numAuthorized = 1;                     // [4] Taken as-in from Lab 9
+//String lastScannedUID = {};
+// Used by onCardScanned()
+String lastUID = "";                       // [4] Taken as-in from Lab 9
+unsigned long lastScanTime = 0;            // [4] Taken as-in from Lab 9
+// Create object for the RFID reader
+MFRC522 rfid(RFID_SS, RFID_RST);           // [4] Taken as-in from Lab 9
 
 // SD card
 #define SD_CS 4
-unsigned long timeValue = 0;
-File dataFile;
+unsigned long timeValue = 0; // [1] Taken as-in from Lab 5
+File dataFile;               // [1] Taken as-in from Lab 5
 
-// Room state
-//bool roomBusy = false;
-String currentOccupantUID = "";
+// Room state (Kyle)
+String currentOccupantUID = ""; // Needed to know if same card (UID) taps again
 
-// Automatic check-out with warning (our Enhanced feature)
-unsigned long occupyStart = 0;
-bool occupyTimerActive = false;
-bool warningSent = false;
+// Automatic check-out with warning (our Enhanced feature) (Kyle)
+unsigned long occupyStart = 0;                 // Needed to record when occupancy begins (for elapsed time calculation)
+bool occupyTimerActive = false;                // Needed to record if the occupancy timer is active or not
+bool warningSent = false;                      // Needed to record if the warning was sent or not
 const unsigned long WARNING_TIME = 15000;      // 15s warning for testing
 const unsigned long AUTO_SIGNOUT_TIME = 30000; // 30s limit for testing
 
 // Non-blocking timer for LEDs and buzzer
-unsigned long indicatorStart = 0;
-unsigned long indicatorTime = 0;
-bool indicatorOn = false;
-
-// onCardScanned
-String lastUID = "";
-unsigned long lastScanTime = 0;
-// Create object for the RFID reader
-MFRC522 rfid(RFID_SS, RFID_RST);
+unsigned long indicatorStart = 0; // [4] Taken as-in from Lab 9
+unsigned long indicatorTime = 0;  // [4] Taken as-in from Lab 9
+bool indicatorOn = false;         // [4] Taken as-in from Lab 9
 
 // getUID() turns the card's UID bytes into text, for example "D0 25 AF 5F"
-String getUID() {
-  String uid = "";
-  for (byte i = 0; i < rfid.uid.size; i++)
-  {
-    if (rfid.uid.uidByte[i] < 0x10)
-    {
-      uid = uid + "0";
-    }
-    uid = uid + String(rfid.uid.uidByte[i], HEX);
-    if (i < rfid.uid.size - 1)
-    {
-      uid = uid + " ";
-    }
-  }
-  uid.toUpperCase();
-  return uid;
-}
+String getUID() {                                 // [4] Taken as-in from Lab 9
+  String uid = "";                                // [4] Taken as-in from Lab 9
+  for (byte i = 0; i < rfid.uid.size; i++)        // [4] Taken as-in from Lab 9
+  {                                               // [4] Taken as-in from Lab 9
+    if (rfid.uid.uidByte[i] < 0x10)               // [4] Taken as-in from Lab 9
+    {                                             // [4] Taken as-in from Lab 9
+      uid = uid + "0";                            // [4] Taken as-in from Lab 9
+    }                                             // [4] Taken as-in from Lab 9
+    uid = uid + String(rfid.uid.uidByte[i], HEX); // [4] Taken as-in from Lab 9
+    if (i < rfid.uid.size - 1)                    // [4] Taken as-in from Lab 9
+    {                                             // [4] Taken as-in from Lab 9
+      uid = uid + " ";                            // [4] Taken as-in from Lab 9
+    }                                             // [4] Taken as-in from Lab 9
+  }                                               // [4] Taken as-in from Lab 9
+  uid.toUpperCase();                              // [4] Taken as-in from Lab 9
+  return uid;                                     // [4] Taken as-in from Lab 9
+}                                                 // [4] Taken as-in from Lab 9
 
 // BMP
 Adafruit_BMP280 bmp; // I2C so 
@@ -145,7 +143,7 @@ WebServer server(80);
     Serial.println(" °C");
   }
 
-bool isRoomBusy() {      // Check if the room is busy
+bool isRoomBusy() { // Check if the room is occupised
   uint8_t occupiedBit = statusByte & BIT_OCCUPIED; // Apply the mask
   // With the mask applied (only looking at Bit 0), we expect 0 is free
   if (occupiedBit > 0) { // If bigger than 0, then the room is busy
@@ -223,11 +221,11 @@ void writeToSD(String eventName, String uid) {  // Function to write to SD card
 
 
 bool isRoomTooHot() {    // Check if the room is too hot
-  if (temperature >= 30.00) { // If the avg. temperature ...
-    return true;         // ... is equal or bigger than 30 and Bit 1 is ...
-  }                      // ... bigger than 0, then the room is too hot
-  else {
-    return false;        // Else (equals to 0), the room is NOT too hot
+  if (temperature >= 30.00) { // If the temperature is >= 30 ...
+    return true;         // ... return true (1), as the room is too hot
+  }
+  else {                 // Else (if temperature < 30) ...
+    return false;        // ... return false (0), as the room is NOT too hot
   }
 }
 
@@ -246,32 +244,32 @@ void printStatusIfChanged() {  // Print the byte in binary when it changes
   Serial.println();
 }
 
-bool isAuthorized(String uid) {
-  for (int i = 0; i < numAuthorized; i++)
-  {
-    if (uid == authorizedUIDs[i])
-    {
-      return true;
-    }
-  }
-  return false;
-}
+bool isAuthorized(String uid) {           // [4] Taken as-is from Lab 9
+  for (int i = 0; i < numAuthorized; i++) // [4] Taken as-is from Lab 9
+  {                                       // [4] Taken as-is from Lab 9
+    if (uid == authorizedUIDs[i])         // [4] Taken as-is from Lab 9
+    {                                     // [4] Taken as-is from Lab 9
+      return true;                        // [4] Taken as-is from Lab 9
+    }                                     // [4] Taken as-is from Lab 9
+  }                                       // [4] Taken as-is from Lab 9
+  return false;                           // [4] Taken as-is from Lab 9
+}                                         // [4] Taken as-is from Lab 9
 
-void startIndicatorTimer(unsigned long duration) {
-  indicatorStart = millis();
-  indicatorTime = duration;
-  indicatorOn = true;
+void startIndicatorTimer(unsigned long duration) { // [4] Taken as-is from Lab 9
+  indicatorStart = millis();                       // [4] Taken as-is from Lab 9
+  indicatorTime = duration;                        // [4] Taken as-is from Lab 9
+  indicatorOn = true;                              // [4] Taken as-is from Lab 9
 } 
 
-void allIndicatorsOff() {
-  digitalWrite(GREEN_LED, LOW);
-  digitalWrite(RED_LED, LOW);
-  digitalWrite(BUZZER, LOW);
+void allIndicatorsOff() {       // [4] Taken as-is from Lab 9
+  digitalWrite(GREEN_LED, LOW); // [4] Taken as-is from Lab 9
+  digitalWrite(RED_LED, LOW);   // [4] Taken as-is from Lab 9
+  digitalWrite(BUZZER, LOW);    // [4] Taken as-is from Lab 9
 } 
 
 // Callbacks
-typedef void (*Callback)();
-Callback buttonHelpCallback; // what BUTTON_HELP [33] does
+typedef void (*Callback)();  // [5] Taken as-in from Lab 10
+Callback buttonHelpCallback; // Lab 10 as reference
 
 // Event handlers                    // Lab 10 as reference
 void onButtonHelpPressed() {         // Lab 10 as reference
@@ -299,10 +297,10 @@ void onButtonHelpPressed() {         // Lab 10 as reference
 }
 
 // Interrupt Service Routines (ISRs)
-void IRAM_ATTR buttonHelp_ISR() {           // We want ISRs short
-  if (millis() - lastInterruptHelp > 200) { // No Serial.print; or delay();
-    lastInterruptHelp = millis();           // Remember when press happened
-    buttonHelpFlag = true;                  // Raise the flag for loop()
+void IRAM_ATTR buttonHelp_ISR() {           // Lab 10 as reference
+  if (millis() - lastInterruptHelp > 200) { // [5] Taken as-in from Lab 10
+    lastInterruptHelp = millis();           // Lab 10 as reference
+    buttonHelpFlag = true;                  // Lab 10 as reference
   }
 }
 
@@ -317,98 +315,101 @@ void stopOccupyTimer() {     // Function to reset flags when room is free
   warningSent = false;       // Reset warningSent in case 15s was reached
 }                            // warningSent gets reset either way by start/stop
 
-/* void onAccessGranted(String uid) {
-  Serial.println("ACCESS GRANTED");
-  allIndicatorsOff();
-  digitalWrite(GREEN_LED, HIGH);
-  startIndicatorTimer(2000);
-  writeToSD("Check-in", uid);
+/* void onAccessGranted(String uid) { // [4] Taken as-is from Lab 9 (but added uid input)
+  Serial.println("ACCESS GRANTED");   // [4] Taken as-is from Lab 9
+  allIndicatorsOff();                 // [4] Taken as-is from Lab 9
+  digitalWrite(GREEN_LED, HIGH);      // [4] Taken as-is from Lab 9
+  startIndicatorTimer(2000);          // [4] Taken as-is from Lab 9
+  writeToSD("Check-in", uid);         // Added by Kyle
 }  */
-// Function was split into 2 functions
-// See both functions below
 
-void onCheckIn(String uid) {  // Takes in the UID so we can print to SD
-  statusByte |= BIT_OCCUPIED; // Sets Bit 0 to 1, as room is now occupied
-  printStatusIfChanged();     // Print status byte, since it has changed
-  currentOccupantUID = uid;   // Store UID (so the same card to check-out)
-  startOccupyTimer();         // Start the timer, as the room is occupied
-  Serial.println("CHECK-IN GRANTED");
-  allIndicatorsOff();
-  digitalWrite(GREEN_LED, HIGH);
-  startIndicatorTimer(1000);
-  writeToSD("Check-in", uid);
+// Function onAccessGranted() was plit into 2 functions
+// See both functions (onCheckIn and onCheckOut) below
+
+void onCheckIn(String uid) {          // Takes in the UID so we can print to SD
+  statusByte |= BIT_OCCUPIED;         // Sets Bit 0 to 1, as room is now occupied
+  printStatusIfChanged();             // Print status byte, since it has changed
+  currentOccupantUID = uid;           // Store UID (so the same card to check-out)
+  startOccupyTimer();                 // Start the timer, as the room is occupied
+  Serial.println("CHECK-IN GRANTED"); // Lab 9 as reference
+  allIndicatorsOff();                 // Lab 9 as reference
+  digitalWrite(GREEN_LED, HIGH);      // Lab 9 as reference
+  startIndicatorTimer(1000);          // Lab 9 as reference
+  writeToSD("Check-in", uid);         // Added by Kyle
 }
 
-void onCheckOut(String uid) {  // Takes in the UID so we can print to SD
-  statusByte &= ~BIT_OCCUPIED; // Clears Bit 0 to 0, as room is now free
+void onCheckOut(String uid) {           // Takes in the UID so we can print to SD
+  statusByte &= ~BIT_OCCUPIED;          // Clears Bit 0 to 0, as room is now free
   statusByte &= ~BIT_HELP;              // Clears Bit 2 to 0, as student is done
-  printStatusIfChanged();      // Print status byte, as it has changed
-  currentOccupantUID = "";     // Clear currentUID, as the room is free
-  stopOccupyTimer();           // Stop the timer, as the room is free
-  Serial.println("CHECK-OUT COMPLETE");
-  allIndicatorsOff();
-  digitalWrite(GREEN_LED, HIGH);
-  startIndicatorTimer(1000);
-  writeToSD("Check-out", uid);
+  printStatusIfChanged();               // Print status byte, as it has changed
+  currentOccupantUID = "";              // Clear currentUID, as the room is free
+  stopOccupyTimer();                    // Stop the timer, as the room is free
+  Serial.println("CHECK-OUT COMPLETE"); // Lab 9 as reference
+  allIndicatorsOff();                   // Lab 9 as reference
+  digitalWrite(GREEN_LED, HIGH);        // Lab 9 as reference
+  startIndicatorTimer(1000);            // Lab 9 as reference
+  writeToSD("Check-out", uid);          // Added by Kyle
 }
 
-void onAutoCheckOut() {               // Automatic check-out (our Enhanced feature)
-  String timedOutUID = currentOccupantUID; // Store last user's UID in new variable
-  statusByte &= ~BIT_OCCUPIED;             // Clears Bit 0 to 0, as room is now free
-  statusByte &= ~BIT_HELP;              // Clears Bit 2 to 0, as student is done
-  printStatusIfChanged();                  // Print status byte, as it has changed
-  currentOccupantUID = ""; // Clear, as room is free (why we need the new variable)
-  stopOccupyTimer();                       // Stop the timer, as the room is free
-  Serial.println("AUTO CHECK-OUT: Time limit reached");
-  allIndicatorsOff();
-  digitalWrite(RED_LED, HIGH);
-  digitalWrite(BUZZER, HIGH);
-  startIndicatorTimer(1000);
-  writeToSD("Auto check-out", timedOutUID); // Why we needed to save the last UID
+void onAutoCheckOut() {                                 // Automatic check-out (our Enhanced feature)
+  String timedOutUID = currentOccupantUID;              // Store last user's UID in new variable
+  statusByte &= ~BIT_OCCUPIED;                          // Clears Bit 0 to 0, as room is now free
+  statusByte &= ~BIT_HELP;                              // Clears Bit 2 to 0, as student is done
+  printStatusIfChanged();                               // Print status byte, as it has changed
+  currentOccupantUID = "";                              // Clear, as room is free (why we need the new variable)
+  stopOccupyTimer();                                    // Stop the timer, as the room is free
+  Serial.println("AUTO CHECK-OUT: Time limit reached"); // Lab 9 as reference
+  allIndicatorsOff();                                   // Lab 9 as reference
+  digitalWrite(RED_LED, HIGH);                          // Lab 9 as reference
+  digitalWrite(BUZZER, HIGH);                           // Lab 9 as reference
+  startIndicatorTimer(1000);                            // Lab 9 as reference
+  writeToSD("Auto check-out", timedOutUID);             // Why we needed to save the last UID
 }
 
-void onAccessDenied(String uid) {
-  Serial.println("ACCESS DENIED");
-  allIndicatorsOff();
-  digitalWrite(RED_LED, HIGH);
-  digitalWrite(BUZZER, HIGH);
-  startIndicatorTimer(1000);
-  writeToSD("Access denied", uid);
+void onAccessDenied(String uid) {  // [4] Taken as-is from Lab 9 (but added uid input)
+  Serial.println("ACCESS DENIED"); // [4] Taken as-in from Lab 9
+  allIndicatorsOff();              // [4] Taken as-in from Lab 9
+  digitalWrite(RED_LED, HIGH);     // [4] Taken as-in from Lab 9
+  digitalWrite(BUZZER, HIGH);      // [4] Taken as-in from Lab 9
+  startIndicatorTimer(1000);       // [4] Taken as-in from Lab 9
+  writeToSD("Access denied", uid); // Added by Kyle
 }
 
-void onTimerExpired() {
-  allIndicatorsOff();
-  indicatorOn = false;
-  Serial.println("Ready");
+void onTimerExpired() {    // [4] Taken as-in from Lab 9
+  allIndicatorsOff();      // [4] Taken as-in from Lab 9
+  indicatorOn = false;     // [4] Taken as-in from Lab 9
+  Serial.println("Ready"); // [4] Taken as-in from Lab 9
 }
 
-void onCardScanned(String uid) {
-  if (uid == lastUID && millis() - lastScanTime < 2000)
-  {
-    Serial.println("Repeat ignored");
-    return;
+void onCardScanned(String uid) {                        // [4] Taken as-in from Lab 9
+  if (uid == lastUID && millis() - lastScanTime < 2000) // [4] Taken as-in from Lab 9
+  {                                                     // [4] Taken as-in from Lab 9
+    Serial.println("Repeat ignored");                   // [4] Taken as-in from Lab 9
+    return;                                             // [4] Taken as-in from Lab 9
+  }                                                     // [4] Taken as-in from Lab 9
+
+  lastUID = uid;                                        // [4] Taken as-in from Lab 9
+  lastScanTime = millis();                              // [4] Taken as-in from Lab 9
+
+  Serial.print("Card UID: ");                           // [4] Taken as-in from Lab 9
+  Serial.println(uid);                                  // [4] Taken as-in from Lab 9
+
+  if (isAuthorized(uid) == false) {                     // Flipped logic from Lab 9
+    onAccessDenied(uid);                                // Flipped logic from Lab 9
+    return;                                             // Changed from Lab 9
   }
 
-  lastUID = uid;
-  lastScanTime = millis();
-
-  Serial.print("Card UID: ");
-  Serial.println(uid);
-
-  if (isAuthorized(uid) == false) {
-    onAccessDenied(uid);
-    return;
+  // Card is authorized: check if room is free or occupied
+  if (isRoomBusy() == false) { // If room is free
+    onCheckIn(uid);            // Check student in
   }
 
-
-  if (isRoomBusy() == false) {
-    onCheckIn(uid);
-  }
+  // Card is authorized: check if UIDs are the same
   else {
-    if (uid == currentOccupantUID) {
-      onCheckOut(uid);
+    if (uid == currentOccupantUID) { // If the UIDs are the same
+      onCheckOut(uid);               // Check student out
     }
-    else {
+    else { // If it`s a different (new) UID, deny access
       Serial.println("Room is already occupied by another student");
       onAccessDenied(uid);
     }
@@ -416,7 +417,7 @@ void onCardScanned(String uid) {
 }
 
 void whenTooHot() {
-  if (isRoomTooHot() == true) {
+  if (isRoomTooHot() == true) { // If room temperature is above 30'C
     statusByte |= BIT_TOO_HOT;  // Sets Bit 1 to 1, as room is now too hot
     printStatusIfChanged();     // Print status byte, since it has changed
   }
@@ -427,7 +428,7 @@ void whenTooHot() {
 }
 
 
-void JsonData(){  // Function to send JSON data to the web server, parts from Lab 7 and Lab 8, as well as an external source for more compact code
+void JsonData() {  // Function to send JSON data to the web server, parts from Lab 7 and Lab 8, as well as an external source for more compact code
   JsonDocument doc;
   if (isRoomBusy() == true) {
     doc["Room Status"] = "Busy";
@@ -446,12 +447,10 @@ void JsonData(){  // Function to send JSON data to the web server, parts from La
   String json;
   serializeJson(doc, json);
   server.send(200, "application/json", json);
-  
-
 }
 
 
-void setup(){
+void setup() {
   Serial.begin(115200);
 
   // Inputs and Outputs
@@ -461,31 +460,30 @@ void setup(){
   pinMode(BUZZER, OUTPUT);
 
   // Interrupts
-  attachInterrupt(digitalPinToInterrupt(BUTTON_HELP), buttonHelp_ISR, FALLING);
+  attachInterrupt(digitalPinToInterrupt(BUTTON_HELP), buttonHelp_ISR, FALLING); // Lab 10 as reference
 
-  // Callbacks (no brackets here)
-  buttonHelpCallback = onButtonHelpPressed; // button [33] toggles BUSY.
+  // Callbacks
+  buttonHelpCallback = onButtonHelpPressed; // Lab 10 as reference
 
   //SD Card initialization 
   SPI.begin();
-  Serial.println("Program Started");
-  Serial.println("Initializing SD Card...");
-  if(SD.begin(SD_CS)) {
-  Serial.println("SD Card Found");
-  }
-  else {
-  Serial.println("SD Card Not Found");
-  }
-  dataFile = SD.open("/Study_room_log.csv", FILE_WRITE);
-  dataFile.println("Seconds,Event,Student ID");
-  dataFile.close();
+  Serial.println("Program Started");                     // [1] Taken as-in from Lab 5
+  Serial.println("Initializing SD Card...");             // [1] Taken as-in from Lab 5
+  if(SD.begin(SD_CS)) {                                  // [1] Taken as-in from Lab 5
+  Serial.println("SD Card Found");                       // [1] Taken as-in from Lab 5
+  }                                                      // [1] Taken as-in from Lab 5
+  else {                                                 // [1] Taken as-in from Lab 5
+  Serial.println("SD Card Not Found");                   // [1] Taken as-in from Lab 5
+  }                                                      // [1] Taken as-in from Lab 5
+  dataFile = SD.open("/Study_room_log.csv", FILE_WRITE); // Lab 5 as reference
+  dataFile.println("Seconds,Event,Student ID");          // Lab 5 as reference
+  dataFile.close();                                      // [1] Taken as-in from Lab 5
 
   // RFID Initialization
-  rfid.PCD_Init();
-  delay(10);
-  rfid.PCD_DumpVersionToSerial();
-  Serial.println("Tap a card...");
-
+  rfid.PCD_Init();                 // [4] Taken as-in from Lab 9
+  delay(10);                       // [4] Taken as-in from Lab 9
+  rfid.PCD_DumpVersionToSerial();  // [4] Taken as-in from Lab 9
+  Serial.println("Tap a card..."); // [4] Taken as-in from Lab 9
 
   //BMP280 (Lab 6)
   Wire.begin(SDA_PIN, SCL_PIN);
@@ -498,7 +496,6 @@ void setup(){
   else{
     Serial.println("BMP280 not found!");
   }
-
 
   // OLED (from lab 8)
   display.begin(SSD1306_SWITCHCAPVCC);
@@ -532,32 +529,31 @@ void loop(){
   server.handleClient(); 
 
   // Card detection
-  if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true) {
-    String uid = getUID();
-    onCardScanned(uid);
-    rfid.PICC_HaltA();
-    rfid.PCD_StopCrypto1();
-  }
+  if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true) { // [4] Taken as-in from Lab 9
+    String uid = getUID();                                                          // [4] Taken as-in from Lab 9
+    onCardScanned(uid);                                                             // [4] Taken as-in from Lab 9
+    rfid.PICC_HaltA();                                                              // [4] Taken as-in from Lab 9
+    rfid.PCD_StopCrypto1();                                                         // [4] Taken as-in from Lab 9
+  }                                                                                 // [4] Taken as-in from Lab 9
 
   // Timer
-  if (indicatorOn == true && millis() - indicatorStart >= indicatorTime) {
-    onTimerExpired();
-  }
+  if (indicatorOn == true && millis() - indicatorStart >= indicatorTime) { // [4] Taken as-in from Lab 9
+    onTimerExpired();                                                      // [4] Taken as-in from Lab 9
+  }                                                                        // [4] Taken as-in from Lab 9
   
   // Help & Interrupt
-  if (buttonHelpFlag == true) { // If the ISR raised the flag...
-    buttonHelpFlag = false;     // lower flag first, so the press is handled once
-    buttonHelpCallback();       // then call the handler
+  if (buttonHelpFlag == true) { // Lab 10 as reference
+    buttonHelpFlag = false;     // Lab 10 as reference
+    buttonHelpCallback();       // Lab 10 as reference
   }
 
-  
-  // Occupancy warning and auto sign-out timer
-  if (isRoomBusy() == true && occupyTimerActive == true) {
-    unsigned long elapsedOccupy = millis() - occupyStart;
+  // Occupancy warning and auto sign-out timer (Kyle)
+  if (isRoomBusy() == true && occupyTimerActive == true) { // If room is busy
+    unsigned long elapsedOccupy = millis() - occupyStart;  // Check elapsed time
 
-    if (warningSent == false && elapsedOccupy >= WARNING_TIME) {
-      warningSent = true;
-      Serial.println("WARNING: 15 seconds elapsed, auto sign-out soon");
+    if (warningSent == false && elapsedOccupy >= WARNING_TIME) {         // If elapsed time > 15s
+      warningSent = true;                                                // Send warning once
+      Serial.println("WARNING: 15 seconds elapsed, auto sign-out soon"); // Print warning
     }
 
     if (elapsedOccupy >= AUTO_SIGNOUT_TIME) { // elapsedOccupy = millis - occupyStart
