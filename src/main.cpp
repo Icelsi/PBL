@@ -44,7 +44,6 @@ volatile unsigned long lastInterruptHelp = 0; // Lab 10 as reference
 #define RFID_RST 22                        // [4] Taken as-in from Lab 9
 String authorizedUIDs[] = {"D0 25 AF 5F"}; // [4] Taken as-in from Lab 9
 int numAuthorized = 1;                     // [4] Taken as-in from Lab 9
-//String lastScannedUID = {};
 // Used by onCardScanned()
 String lastUID = "";                       // [4] Taken as-in from Lab 9
 unsigned long lastScanTime = 0;            // [4] Taken as-in from Lab 9
