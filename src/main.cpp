@@ -46,7 +46,6 @@ String authorizedUIDs[] = {"D0 25 AF 5F"};
 int numAuthorized = 1;
 String lastScannedUID = {};
 
-
 // SD card
 #define SD_CS 4
 unsigned long timeValue = 0;
@@ -93,34 +92,34 @@ String getUID() {
   return uid;
 }
 
-  // BMP
-    Adafruit_BMP280 bmp; // I2C so 
-    float temperature;
-    const int TEMPERATURE_SAMPLES = 10; 
-    float samples[TEMPERATURE_SAMPLES]; 
-    int sampleIndex = 0;
-    int sampleCount = 0;
-    float averageTemperature = 0.0;
-    unsigned long lastsensorreading = 0;
-    const unsigned long sensorreadinginterval = 2000; // 2 second
+// BMP
+Adafruit_BMP280 bmp; // I2C so 
+float temperature;
+const int TEMPERATURE_SAMPLES = 10; 
+float samples[TEMPERATURE_SAMPLES]; 
+int sampleIndex = 0;
+int sampleCount = 0;
+float averageTemperature = 0.0;
+unsigned long lastsensorreading = 0;
+const unsigned long sensorreadinginterval = 2000; // 2 second
 
- // OLED
-    #define SCREEN_WIDTH 128
-    #define SCREEN_HEIGHT 64
-    Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RST, OLED_CS); // Object for the OLED, using hardware SPI 
+// OLED
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RST, OLED_CS); // Object for the OLED, using hardware SPI 
 
-  // FAN
-    const int FAN_SPEED = 5000; // this is the PWM frequency for the fan
-    const int PWM_RES = 8; 
-    int DUTY_CYCLE = 0; 
-    float TEMP_THRESHOLD = 25.0; // Potentiometer threshold for fan control
-    const unsigned long FAN_UPDATE_INTERVAL = 2000; 
-    unsigned long LAST_FAN_UPDATE_TIME = 0;
+// FAN
+const int FAN_SPEED = 5000; // this is the PWM frequency for the fan
+const int PWM_RES = 8; 
+int DUTY_CYCLE = 0; 
+float TEMP_THRESHOLD = 25.0; // Potentiometer threshold for fan control
+const unsigned long FAN_UPDATE_INTERVAL = 2000; 
+unsigned long LAST_FAN_UPDATE_TIME = 0;
 
-  // WIFI
-    const char* ssid = "Study Room Data";
-    const char* password = "12345678";
-    WebServer server(80); 
+// WIFI
+const char* ssid = "Study Room Data";
+const char* password = "12345678";
+WebServer server(80); 
 
 
 // Functions
