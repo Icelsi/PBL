@@ -90,7 +90,7 @@ String getUID() {                                 // [4] Taken as-in from Lab 9
 }                                                 // [4] Taken as-in from Lab 9
 
 // BMP
-Adafruit_BMP280 bmp; // I2C so 
+Adafruit_BMP280 bmp; // [2] Lab 6: uses I2C
 float temperature;
 const int TEMPERATURE_SAMPLES = 10; 
 float samples[TEMPERATURE_SAMPLES]; 
@@ -100,12 +100,12 @@ float averageTemperature = 0.0;
 unsigned long lastsensorreading = 0;
 const unsigned long sensorreadinginterval = 2000; // 2 second
 
-// OLED
+// OLED / [2] Lab 6
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RST, OLED_CS); // Object for the OLED, using hardware SPI 
 
-// FAN
+// FAN [7] Lab 12
 const int FAN_SPEED = 5000; // this is the PWM frequency for the fan
 const int PWM_RES = 8; 
 int DUTY_CYCLE = 0; 
@@ -113,18 +113,18 @@ float TEMP_THRESHOLD = 25.0; // Potentiometer threshold for fan control
 const unsigned long FAN_UPDATE_INTERVAL = 2000; 
 unsigned long LAST_FAN_UPDATE_TIME = 0;
 
-// WIFI
+// WIFI [3] Lab 7
 const char* ssid = "Study Room Data";
 const char* password = "12345678";
 WebServer server(80); 
 
 
 // Functions
-  // Function for BMP temperature taking and sampling (Lab )
+  // Function for BMP temperature taking and sampling (Lab 6 [2] & 11 [6])
   void readTemperature(){
     temperature = bmp.readTemperature();
     samples[sampleIndex] = temperature; // store new sample in the array
-    sampleIndex = (sampleIndex + 1) % TEMPERATURE_SAMPLES; // 
+    sampleIndex = (sampleIndex + 1) % TEMPERATURE_SAMPLES; 
     if (sampleCount < TEMPERATURE_SAMPLES) {
         sampleCount++;
     }
@@ -165,7 +165,7 @@ bool isHelpRequested() { // Check if help has already been requested
 }
 
 // Potentiometer & PWM
-void adjustFanSpeed(){
+void adjustFanSpeed(){ // [7] Lab 12
   int potValue = analogRead(POT_PIN);
   TEMP_THRESHOLD = 15 + potValue *20 / 4095.0; // Convert our potentiometer values to the temperature range
 
@@ -180,7 +180,7 @@ void adjustFanSpeed(){
 }
   
 
-void updateOLED (){
+void updateOLED (){ // Lab 6 [2]
   display.clearDisplay();
   display.setCursor(0, 0);
   display.setTextSize(1);
@@ -427,7 +427,7 @@ void whenTooHot() {
 }
 
 
-void JsonData() {  // Function to send JSON data to the web server, parts from Lab 7 and Lab 8, as well as an external source for more compact code
+void JsonData() {  // Function to send JSON data to the web server, parts from Lab 7 [3] and Lab 8 [6], as well as an external source [8] for more compact code
   JsonDocument doc;
   if (isRoomBusy() == true) {
     doc["Room Status"] = "Busy";
@@ -437,7 +437,7 @@ void JsonData() {  // Function to send JSON data to the web server, parts from L
   doc["Temperature"] = averageTemperature;
   doc["Fan Speed"] = DUTY_CYCLE * 100 / 255; 
   
-  String statusBits = ""; // convert status byte to strings of bits, using a for loop to go through each position. 
+  String statusBits = ""; // convert status byte to strings of bits, using a for loop to go through each position. Was helped by Claude, see AI Use Log
   for (int bitPosition = 7; bitPosition >= 0; bitPosition--) {
     statusBits = statusBits + String(bitRead(statusByte, bitPosition));
   }
@@ -484,7 +484,7 @@ void setup() {
   rfid.PCD_DumpVersionToSerial();  // [4] Taken as-in from Lab 9
   Serial.println("Tap a card..."); // [4] Taken as-in from Lab 9
 
-  //BMP280 (Lab 6)
+  //BMP280 (Lab 6) [2]
   Wire.begin(SDA_PIN, SCL_PIN);
   if (bmp.begin(0x76)){
     Serial.println("BMP280 found at 0x76!");
@@ -496,7 +496,7 @@ void setup() {
     Serial.println("BMP280 not found!");
   }
 
-  // OLED (from lab 8)
+  // OLED (from Lab 6) [2]
   display.begin(SSD1306_SWITCHCAPVCC);
   Serial.println("OLED started");
 
@@ -506,12 +506,12 @@ void setup() {
   display.setCursor(0, 0);
   display.display();
 
-  // ADC and PWM for fan control (Lab 12)
+  // ADC and PWM for fan control (Lab 12) [7]
   analogReadResolution(12); // Set ADC resolution to 12 bits
   analogSetAttenuation(ADC_11db); // Set ADC attenuation to 11 dB for full range
   ledcAttach(FAN_PIN, FAN_SPEED, PWM_RES); // Set up PWM on the fan pin 
 
-  // WIFI (Lab 7)
+  // WIFI (Lab 7) [3]
   WiFi.softAP(ssid, password);
   Serial.println("IP Address: ");
   Serial.println(WiFi.softAPIP());
@@ -525,7 +525,7 @@ void setup() {
 
 
 void loop(){
-  server.handleClient(); 
+  server.handleClient(); // Lab 7 [3]
 
   // Card detection
   if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true) { // [4] Taken as-in from Lab 9
@@ -561,7 +561,7 @@ void loop(){
   }                                           // 5'000 >= 30'000 (No, so keep going)
 
   //Read temperature every 2 seconds 
-  if (millis() - lastsensorreading >= sensorreadinginterval) { // If 2 seconds have passed since the last reading, take a new reading and update last reading time
+  if (millis() - lastsensorreading >= sensorreadinginterval) { // If 2 seconds have passed since the last reading, take a new reading and update last reading time [4] Lab 9
     lastsensorreading = millis();
     readTemperature(); // Read temperature and update average
     whenTooHot(); // Check if the room is too hot and update status byte 
